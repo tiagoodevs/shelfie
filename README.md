@@ -23,8 +23,8 @@ A compact, utilitarian screenshot manager. Take captures, browse them in a grid 
   - Actions: copy to clipboard, open, show in folder, rename, and delete with confirmation.
   - Keyboard navigation: arrow keys, Enter to open, Delete to remove, Esc to close.
 - **Capture**
-  - *Capture screen* takes a full-screen screenshot.
-  - *Capture area* opens the desktop's screenshot picker.
+  - _Capture screen_ takes a full-screen screenshot.
+  - _Capture area_ opens the desktop's screenshot picker.
   - Both go through the `xdg-desktop-portal` Screenshot API, so they work on Wayland.
 - **Settings**
   - General: save folder, filename pattern, image format (PNG, JPG, WebP) and quality.
@@ -37,14 +37,14 @@ A compact, utilitarian screenshot manager. Take captures, browse them in a grid 
 
 Shelfie is narrower than most screenshot tools. It focuses on taking a capture and then managing the local library.
 
-| Tool | Platforms | License / price | Strengths | Where Shelfie differs |
-| --- | --- | --- | --- | --- |
-| **Shelfie** | Linux (GNOME/Wayland via the desktop portal) | MIT, free | Browsable library with grid and list views, search, sort, preview, and file actions in one window. Built on Tauri, so it doesn't bundle a browser engine. | No annotation, screen recording, OCR, or uploads yet. Linux only for now. |
-| [ShareX](https://github.com/ShareX/ShareX) | Windows | GPL-3.0, free | Capture and recording, many upload destinations, history, and a deep set of automation and productivity tools. | Windows only. Much larger feature set and settings surface. |
-| [Flameshot](https://flameshot.org) | Linux, Windows, macOS | GPL-3.0, free | Fast capture with in-place annotation and a command-line interface. | No library browser. Annotation and editing are Shelfie's gap. |
-| [Greenshot](https://getgreenshot.org) | Windows | Free, open source | Simple capture and annotation, with export to Office, printers, and image hosts. | Windows only. No library browser. |
-| [Spectacle](https://apps.kde.org/spectacle/) | Linux (KDE Plasma) | Open source, free | Capture and annotation, built into the KDE desktop. | Tied to KDE. No library browser. |
-| Snagit | Windows, macOS | Paid | Capture, annotation, video, scrolling capture, and a full workflow with sharing. | Paid, and much heavier. |
+| Tool                                         | Platforms                                    | License / price   | Strengths                                                                                                                                                 | Where Shelfie differs                                                     |
+| -------------------------------------------- | -------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| **Shelfie**                                  | Linux (GNOME/Wayland via the desktop portal) | MIT, free         | Browsable library with grid and list views, search, sort, preview, and file actions in one window. Built on Tauri, so it doesn't bundle a browser engine. | No annotation, screen recording, OCR, or uploads yet. Linux only for now. |
+| [ShareX](https://github.com/ShareX/ShareX)   | Windows                                      | GPL-3.0, free     | Capture and recording, many upload destinations, history, and a deep set of automation and productivity tools.                                            | Windows only. Much larger feature set and settings surface.               |
+| [Flameshot](https://flameshot.org)           | Linux, Windows, macOS                        | GPL-3.0, free     | Fast capture with in-place annotation and a command-line interface.                                                                                       | No library browser. Annotation and editing are Shelfie's gap.             |
+| [Greenshot](https://getgreenshot.org)        | Windows                                      | Free, open source | Simple capture and annotation, with export to Office, printers, and image hosts.                                                                          | Windows only. No library browser.                                         |
+| [Spectacle](https://apps.kde.org/spectacle/) | Linux (KDE Plasma)                           | Open source, free | Capture and annotation, built into the KDE desktop.                                                                                                       | Tied to KDE. No library browser.                                          |
+| Snagit                                       | Windows, macOS                               | Paid              | Capture, annotation, video, scrolling capture, and a full workflow with sharing.                                                                          | Paid, and much heavier.                                                   |
 
 Choose Shelfie if you want a small, free app on Linux to take screenshots and keep a browsable local library. Choose another tool if you need annotation, recording, or uploads today.
 
@@ -60,6 +60,7 @@ Choose Shelfie if you want a small, free app on Linux to take screenshots and ke
   ```
 
   For other distributions, see the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+
 - For capture: a running `xdg-desktop-portal` with a backend for your desktop (for example `xdg-desktop-portal-gnome` on GNOME).
 
 ## Getting started
@@ -100,18 +101,50 @@ If you're working from a clone, use `nix run .` or `nix build .` instead. Nix on
 
 The flake's build recipe is in [`nix/package.nix`](nix/package.nix). When you change JavaScript dependencies, the fixed `outputHash` for the `bun install` step must be updated. Run `nix build` and copy the hash Nix reports into that file.
 
+## NixOS
+
+NixOS operates differently to Nix as it uses file based configurations. To install Shelfie, you also need nix flakes set up. If you do not know how to, you can follow this guide [here](https://nixos.wiki/wiki/Flakes)
+
+Add the following input into your `/etc/nixos/flake.nix` file:
+
+```nix
+inputs = {
+  shelfie.url = "github:tiagoodevs/shelfie";
+};
+```
+
+Add the following into your environment.systemPackages
+
+```nix
+environment.systemPackages = [
+  inputs.shelfie.packages.${pkgs.system}.default
+];
+```
+
+Rebuild with:
+
+```sh
+sudo nixos-rebuild switch
+```
+
+Or if you use nh:
+
+```sh
+nh os switch
+```
+
 ## Scripts
 
-| Command | What it does |
-| --- | --- |
-| `bun run dev` | Starts only the Vite dev server. Backend calls fail outside Tauri. |
-| `bun run tauri dev` | Runs the full desktop app in development mode. |
-| `bun run tauri build` | Produces a release build and platform bundles. |
-| `bun run build` | Typechecks and builds the frontend into `dist/`. |
-| `bun run typecheck` | Runs `tsc --noEmit`. |
-| `bun run lint` | Runs the typecheck, then `cargo clippy` with warnings treated as errors. |
-| `cd src-tauri && cargo test` | Runs the Rust unit tests. |
-| `cd src-tauri && cargo fmt` | Formats the Rust code. CI checks this with `--check`. |
+| Command                      | What it does                                                             |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| `bun run dev`                | Starts only the Vite dev server. Backend calls fail outside Tauri.       |
+| `bun run tauri dev`          | Runs the full desktop app in development mode.                           |
+| `bun run tauri build`        | Produces a release build and platform bundles.                           |
+| `bun run build`              | Typechecks and builds the frontend into `dist/`.                         |
+| `bun run typecheck`          | Runs `tsc --noEmit`.                                                     |
+| `bun run lint`               | Runs the typecheck, then `cargo clippy` with warnings treated as errors. |
+| `cd src-tauri && cargo test` | Runs the Rust unit tests.                                                |
+| `cd src-tauri && cargo fmt`  | Formats the Rust code. CI checks this with `--check`.                    |
 
 ## Continuous integration
 
@@ -150,11 +183,11 @@ nix/package.nix             Nix build recipe for the app
 
 ## Where files live
 
-| What | Location on Linux |
-| --- | --- |
-| Captures (default) | `~/Pictures/shelfie` |
-| Settings | `~/.config/com.tiagodevs.shelfie/settings.json` |
-| Thumbnail cache | `~/.cache/com.tiagodevs.shelfie/thumbs` |
+| What               | Location on Linux                               |
+| ------------------ | ----------------------------------------------- |
+| Captures (default) | `~/Pictures/shelfie`                            |
+| Settings           | `~/.config/com.tiagodevs.shelfie/settings.json` |
+| Thumbnail cache    | `~/.cache/com.tiagodevs.shelfie/thumbs`         |
 
 The save folder can be changed in Settings. Renaming and deleting only affect files inside that folder.
 
