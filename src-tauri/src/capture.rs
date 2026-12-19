@@ -1,8 +1,9 @@
 use std::{
-    fs, io,
+    env, fs, io,
     path::{Path, PathBuf},
+    process::{self, Command},
     thread,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use ashpd::desktop::screenshot::Screenshot;
@@ -22,6 +23,9 @@ use crate::{
 const MAIN_WINDOW: &str = "main";
 const HIDE_DELAY: Duration = Duration::from_millis(300);
 const MAX_NAME_ATTEMPTS: u32 = 1000;
+const NIRI_SELECTION_TIMEOUT: Duration = Duration::from_secs(30);
+const NIRI_POLL_INTERVAL: Duration = Duration::from_millis(200);
+const NIRI_WRITE_SETTLE: Duration = Duration::from_millis(200);
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,6 +44,7 @@ pub async fn take(app: AppHandle, mode: CaptureMode) -> AppResult<CaptureSummary
     tauri::async_runtime::spawn_blocking(|| thread::sleep(HIDE_DELAY))
         .await
         .map_err(AppError::platform)?;
+    let temporary = uses_niri_selector(mode);
     let source = request_screenshot(mode).await;
     if let Some(window) = &window {
         let _ = window.show();
@@ -48,7 +53,11 @@ pub async fn take(app: AppHandle, mode: CaptureMode) -> AppResult<CaptureSummary
     let source = source?;
 
     tauri::async_runtime::spawn_blocking(move || {
-        let id = save(&settings, &source)?;
+        let saved = save(&settings, &source);
+        if temporary {
+            let _ = fs::remove_file(&source);
+        }
+        let id = saved?;
         if settings.after_capture.copy_to_clipboard {
             captures::copy_to_clipboard(&app, &id)?;
         }
@@ -58,7 +67,14 @@ pub async fn take(app: AppHandle, mode: CaptureMode) -> AppResult<CaptureSummary
     .map_err(AppError::platform)?
 }
 
+fn uses_niri_selector(mode: CaptureMode) -> bool {
+    matches!(mode, CaptureMode::Interactive) && env::var_os("NIRI_SOCKET").is_some()
+}
+
 async fn request_screenshot(mode: CaptureMode) -> AppResult<PathBuf> {
+    if uses_niri_selector(mode) {
+        return niri_area_screenshot().await;
+    }
     let interactive = matches!(mode, CaptureMode::Interactive);
     let response = Screenshot::request()
         .interactive(interactive)
@@ -69,6 +85,40 @@ async fn request_screenshot(mode: CaptureMode) -> AppResult<PathBuf> {
         .response()
         .map_err(AppError::platform)?;
     file_uri_to_path(response.uri().as_str())
+}
+
+async fn niri_area_screenshot() -> AppResult<PathBuf> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let source =
+            env::temp_dir().join(format!("shelfie-{}-{}.png", process::id(), unix_seconds()));
+        let status = Command::new("niri")
+            .args(["msg", "action", "screenshot", "--path"])
+            .arg(&source)
+            .status()
+            .map_err(|err| AppError::io("Could not run niri", err))?;
+        if !status.success() {
+            return Err(AppError::platform(
+                "niri could not start the area screenshot",
+            ));
+        }
+        wait_for_niri_capture(source)
+    })
+    .await
+    .map_err(AppError::platform)?
+}
+
+fn wait_for_niri_capture(source: PathBuf) -> AppResult<PathBuf> {
+    let deadline = Instant::now() + NIRI_SELECTION_TIMEOUT;
+    while Instant::now() < deadline {
+        if source.exists() {
+            thread::sleep(NIRI_WRITE_SETTLE);
+            return Ok(source);
+        }
+        thread::sleep(NIRI_POLL_INTERVAL);
+    }
+    Err(AppError::platform(
+        "No area was captured. The selection was cancelled or timed out.",
+    ))
 }
 
 fn save(settings: &settings::Settings, source: &Path) -> AppResult<String> {
